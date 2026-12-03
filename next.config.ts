@@ -10,6 +10,15 @@ const nextConfig: NextConfig = {
       { protocol: "http", hostname: "**" },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/bni",
+        destination: "/bni-mega-business-owners-expo-2026",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

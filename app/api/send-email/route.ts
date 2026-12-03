@@ -61,6 +61,20 @@ export async function POST(req: Request) {
       );
     }
 
+    const bniSubmission = type === "bni";
+    if (bniSubmission) {
+      const { invested, ready } = body;
+      if (
+        typeof name !== "string" || !name.trim() || name.length > 100 ||
+        typeof phone !== "string" || !/^\+?[\d ()-]{7,25}$/.test(phone) ||
+        phone.replace(/\D/g, "").length < 7 ||
+        typeof email !== "string" || email.length > 254 || !/^[^\s@<>,;":]+@[^\s@<>,;":]+\.[^\s@<>,;":]+$/.test(email) ||
+        !["Yes", "No"].includes(invested) || !["Yes", "No"].includes(ready)
+      ) {
+        return NextResponse.json({ error: "Check your details and answer both questions." }, { status: 400 });
+      }
+    }
+
     // Determine subject and title based on form type
     let subject = "New Lead Submission - Ten Crore Club";
     let formTitle = "Form Submission";
@@ -262,6 +276,23 @@ export async function POST(req: Request) {
 
       const recipient = process.env.NOTIFICATION_EMAIL || "contact@tencroreclub.com";
 
+      if (bniSubmission) {
+        await transporter.sendMail({
+          from: process.env.SMTP_FROM || `"Ten Crore Club" <${smtpUser}>`,
+          to: "alexpandyan05@gmail.com",
+          replyTo: email,
+          subject: "New BNI Expo enquiry — Ten Crore Club",
+          text: [
+            `Name: ${name.trim()}`,
+            `Phone: ${phone}`,
+            `Email: ${email}`,
+            `Already invested in mutual funds: ${body.invested}`,
+            `Ready to start investing with Ten Crore Club: ${body.ready}`,
+          ].join("\n"),
+        });
+        return NextResponse.json({ success: true });
+      }
+
       // 1. Send notification email to Admin
       await transporter.sendMail({
         from: process.env.SMTP_FROM || `"Ten Crore Club" <${smtpUser}>`,
@@ -321,6 +352,9 @@ export async function POST(req: Request) {
         message: "Email dispatched successfully via SMTP.",
       });
     } else {
+      if (bniSubmission) {
+        return NextResponse.json({ error: "Email delivery is unavailable." }, { status: 503 });
+      }
       // Local dev / fallback mode logging
       console.log("==========================================");
       console.log(`[EMAIL DISPATCH - DEV SIMULATION MODE]`);

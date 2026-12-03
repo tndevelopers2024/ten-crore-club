@@ -12,9 +12,14 @@ export default function NotFound() {
           The page you&apos;re looking for moved or never existed. Let&apos;s get
           you back to building wealth.
         </p>
-        <div className="mt-8 flex justify-center gap-3">
-          <CTAButton href="/">Back to Home</CTAButton>
-          <CTAButton href="/calculators" variant="secondary" withArrow={false}>
+        <div className="mx-auto mt-8 flex max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
+          <CTAButton href="/" className="min-h-12 whitespace-nowrap">Back to Home</CTAButton>
+          <CTAButton
+            href="/calculators"
+            variant="secondary"
+            withArrow={false}
+            className="min-h-12 whitespace-nowrap"
+          >
             Open Calculators
           </CTAButton>
         </div>

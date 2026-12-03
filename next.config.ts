@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Hostinger's build environment refuses loopback connections, so run
+    // PostCSS in worker threads instead of TCP-connected child processes.
+    turbopackPluginRuntimeStrategy: "workerThreads",
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     // Local images in /public work with no config. For remote images, the host

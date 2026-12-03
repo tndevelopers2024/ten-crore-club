@@ -24,7 +24,7 @@ export default function BniPage() {
         eyebrow="BNI Mega Business Owners Expo 2026"
         title={
           <>
-            Welcome to <span className="gold-text inline-block">Ten crore club journey</span>
+            Welcome to <span className="gold-text inline-block">Ten Crore Club journey</span>
           </>
         }
         subtitle="Meet Alex Pandyan at the BNI Chennai CBD A Expo."

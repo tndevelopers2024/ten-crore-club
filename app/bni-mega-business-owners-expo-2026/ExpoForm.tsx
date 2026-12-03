@@ -30,7 +30,7 @@ export default function ExpoForm() {
     ].join("\n");
 
     setStatus("sending");
-    setWhatsapp("");
+    setWhatsapp(getWhatsAppUrl("919840441135", message));
     try {
       const response = await fetch("/api/send-email", {
         method: "POST",
@@ -41,7 +41,6 @@ export default function ExpoForm() {
       if (!response.ok || result.success !== true || result.simulated) throw new Error();
       setStatus("sent");
     } catch {
-      setWhatsapp(getWhatsAppUrl("919840441135", message));
       setStatus("error");
     }
   }
@@ -52,6 +51,14 @@ export default function ExpoForm() {
         <CheckCircle aria-hidden="true" className="mx-auto size-12 text-gold" />
         <h2 className="mt-4 text-display-md text-cream">Thanks for reaching out.</h2>
         <p className="mt-2 text-gold-light/70">Your details were sent to Alex.</p>
+        <a
+          className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-red-mid px-6 font-semibold text-on-accent transition-colors hover:bg-red-vivid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Also send on WhatsApp
+        </a>
       </div>
     );
   }

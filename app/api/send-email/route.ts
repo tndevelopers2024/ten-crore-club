@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import fs from "fs";
 import path from "path";
+import { bniEmailHtml } from "@/lib/bniEmail";
 
 // Helper functions to convert raw select values into clean, luxury labels
 function formatIncome(val?: string) {
@@ -279,7 +280,7 @@ export async function POST(req: Request) {
       if (bniSubmission) {
         await transporter.sendMail({
           from: process.env.SMTP_FROM || `"Ten Crore Club" <${smtpUser}>`,
-          to: "alexpandyan05@gmail.com",
+          to: ["alexpandyan@tencroreclub.com", "contact@tencroreclub.com", "alexpandyan05@gmail.com"],
           replyTo: email,
           subject: "New BNI Expo enquiry — Ten Crore Club",
           text: [
@@ -289,6 +290,7 @@ export async function POST(req: Request) {
             `Already invested in mutual funds: ${body.invested}`,
             `Ready to start investing with Ten Crore Club: ${body.ready}`,
           ].join("\n"),
+          html: bniEmailHtml({ name: name.trim(), phone, email, invested: body.invested, ready: body.ready }),
         });
         return NextResponse.json({ success: true });
       }

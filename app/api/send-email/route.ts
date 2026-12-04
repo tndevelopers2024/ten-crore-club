@@ -39,6 +39,45 @@ function formatSavings(val?: string) {
   return map[val] || val;
 }
 
+// Each Hostinger mailbox has its own daily sending limit, so BNI leads fall back to contact@ when Alex's mailbox is blocked.
+async function sendBniEnquiry(enquiry: Parameters<typeof bniEmailHtml>[0]) {
+  const host = process.env.SMTP_HOST;
+  const senders = [
+    { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS, from: process.env.SMTP_FROM },
+    { user: process.env.CONTACT_SMTP_USER, pass: process.env.CONTACT_SMTP_PASS },
+  ].filter(({ user, pass }) => host && user && pass);
+
+  for (const { user, pass, from } of senders) {
+    try {
+      await nodemailer
+        .createTransport({
+          host,
+          port: Number(process.env.SMTP_PORT) || 587,
+          secure: process.env.SMTP_SECURE === "true",
+          auth: { user, pass },
+        })
+        .sendMail({
+          from: from || `"Ten Crore Club" <${user}>`,
+          to: ["alexpandyan@tencroreclub.com", "contact@tencroreclub.com", "alexpandyan05@gmail.com"],
+          replyTo: enquiry.email,
+          subject: "New BNI Expo enquiry — Ten Crore Club",
+          text: [
+            `Name: ${enquiry.name}`,
+            `Phone: ${enquiry.phone}`,
+            `Email: ${enquiry.email}`,
+            `Already invested in mutual funds: ${enquiry.invested}`,
+            `Ready to start investing with Ten Crore Club: ${enquiry.ready}`,
+          ].join("\n"),
+          html: bniEmailHtml(enquiry),
+        });
+      return NextResponse.json({ success: true });
+    } catch (error) {
+      console.error(`BNI enquiry email from ${user} failed:`, error);
+    }
+  }
+  return NextResponse.json({ error: "Email delivery is unavailable." }, { status: 503 });
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -62,8 +101,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const bniSubmission = type === "bni";
-    if (bniSubmission) {
+    if (type === "bni") {
       const { invested, ready } = body;
       if (
         typeof name !== "string" || !name.trim() || name.length > 100 ||
@@ -74,6 +112,7 @@ export async function POST(req: Request) {
       ) {
         return NextResponse.json({ error: "Check your details and answer both questions." }, { status: 400 });
       }
+      return sendBniEnquiry({ name: name.trim(), phone, email, invested, ready });
     }
 
     // Determine subject and title based on form type
@@ -277,24 +316,6 @@ export async function POST(req: Request) {
 
       const recipient = process.env.NOTIFICATION_EMAIL || "contact@tencroreclub.com";
 
-      if (bniSubmission) {
-        await transporter.sendMail({
-          from: process.env.SMTP_FROM || `"Ten Crore Club" <${smtpUser}>`,
-          to: ["alexpandyan@tencroreclub.com", "contact@tencroreclub.com", "alexpandyan05@gmail.com"],
-          replyTo: email,
-          subject: "New BNI Expo enquiry — Ten Crore Club",
-          text: [
-            `Name: ${name.trim()}`,
-            `Phone: ${phone}`,
-            `Email: ${email}`,
-            `Already invested in mutual funds: ${body.invested}`,
-            `Ready to start investing with Ten Crore Club: ${body.ready}`,
-          ].join("\n"),
-          html: bniEmailHtml({ name: name.trim(), phone, email, invested: body.invested, ready: body.ready }),
-        });
-        return NextResponse.json({ success: true });
-      }
-
       // 1. Send notification email to Admin
       await transporter.sendMail({
         from: process.env.SMTP_FROM || `"Ten Crore Club" <${smtpUser}>`,
@@ -354,9 +375,6 @@ export async function POST(req: Request) {
         message: "Email dispatched successfully via SMTP.",
       });
     } else {
-      if (bniSubmission) {
-        return NextResponse.json({ error: "Email delivery is unavailable." }, { status: 503 });
-      }
       // Local dev / fallback mode logging
       console.log("==========================================");
       console.log(`[EMAIL DISPATCH - DEV SIMULATION MODE]`);

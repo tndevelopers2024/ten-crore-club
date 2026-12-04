@@ -17,7 +17,7 @@ const fields = [
 ] as const;
 
 export default function ExpoForm() {
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "invalid" | "whatsapp">("idle");
   const [whatsapp, setWhatsapp] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -28,21 +28,29 @@ export default function ExpoForm() {
       "Hi Alex, I’m interested in Ten Crore Club from the BNI Expo.",
       ...[...fields, ...questions].map(({ name, label }) => `${label} ${details.get(name)}`),
     ].join("\n");
+    const whatsappUrl = getWhatsAppUrl(undefined, message);
 
     setStatus("sending");
-    setWhatsapp(getWhatsAppUrl("919840441135", message));
+    setWhatsapp(whatsappUrl);
     try {
       const response = await fetch("/api/send-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...payload, type: "bni" }),
       });
+      if (response.status === 400) {
+        setStatus("invalid");
+        return;
+      }
       const result = await response.json();
-      if (!response.ok || result.success !== true || result.simulated) throw new Error();
-      setStatus("sent");
-    } catch {
-      setStatus("error");
-    }
+      if (response.ok && result.success === true && !result.simulated) {
+        setStatus("sent");
+        return;
+      }
+    } catch {}
+    // Email failed (e.g. Hostinger's sending limit): hand the details to Alex on WhatsApp instead.
+    setStatus("whatsapp");
+    window.location.assign(whatsappUrl);
   }
 
   if (status === "sent") {
@@ -122,11 +130,17 @@ export default function ExpoForm() {
           ))}
         </div>
 
-        {status === "error" && (
+        {status === "invalid" && (
           <p role="alert" className="rounded-xl border border-red-vivid/30 bg-red-deep/5 p-4 text-sm leading-relaxed text-cream">
-            Email delivery is unavailable. You can{" "}
+            Check your phone number and email, then try again.
+          </p>
+        )}
+
+        {status === "whatsapp" && (
+          <p role="status" className="rounded-xl border border-gold/40 bg-gold/10 p-4 text-sm leading-relaxed text-cream">
+            Opening WhatsApp to send your details to Alex. If it doesn’t open,{" "}
             <a className="font-semibold underline underline-offset-4 hover:text-gold" href={whatsapp} target="_blank" rel="noopener noreferrer">
-              send your details to Alex on WhatsApp
+              tap here
             </a>.
           </p>
         )}

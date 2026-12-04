@@ -39,8 +39,41 @@ function formatSavings(val?: string) {
   return map[val] || val;
 }
 
+// Appends the lead to the Google Sheet (Apps Script web app) so it is kept even when email fails.
+async function saveLeadToSheet(lead: Record<string, string>) {
+  const url = process.env.LEADS_SHEET_URL;
+  const secret = process.env.LEADS_SHEET_SECRET;
+  if (!url || !secret) return false;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...lead, secret }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const saved = response.ok && (await response.text()).trim() === "ok";
+    if (!saved) console.error("Lead sheet rejected the row:", response.status);
+    return saved;
+  } catch (error) {
+    console.error("Lead sheet request failed:", error);
+    return false;
+  }
+}
+
+type BniEnquiry = Parameters<typeof bniEmailHtml>[0];
+
+// The lead counts as received once it is in the sheet or in Alex's inbox.
+async function handleBniEnquiry(enquiry: BniEnquiry) {
+  const [saved, emailed] = await Promise.all([
+    saveLeadToSheet({ ...enquiry, source: "BNI Expo" }),
+    emailBniEnquiry(enquiry),
+  ]);
+  if (saved || emailed) return NextResponse.json({ success: true });
+  return NextResponse.json({ error: "Email delivery is unavailable." }, { status: 503 });
+}
+
 // Each Hostinger mailbox has its own daily sending limit, so BNI leads fall back to contact@ when Alex's mailbox is blocked.
-async function sendBniEnquiry(enquiry: Parameters<typeof bniEmailHtml>[0]) {
+async function emailBniEnquiry(enquiry: BniEnquiry) {
   const host = process.env.SMTP_HOST;
   const senders = [
     { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS, from: process.env.SMTP_FROM },
@@ -70,12 +103,12 @@ async function sendBniEnquiry(enquiry: Parameters<typeof bniEmailHtml>[0]) {
           ].join("\n"),
           html: bniEmailHtml(enquiry),
         });
-      return NextResponse.json({ success: true });
+      return true;
     } catch (error) {
       console.error(`BNI enquiry email from ${user} failed:`, error);
     }
   }
-  return NextResponse.json({ error: "Email delivery is unavailable." }, { status: 503 });
+  return false;
 }
 
 export async function POST(req: Request) {
@@ -112,7 +145,7 @@ export async function POST(req: Request) {
       ) {
         return NextResponse.json({ error: "Check your details and answer both questions." }, { status: 400 });
       }
-      return sendBniEnquiry({ name: name.trim(), phone, email, invested, ready });
+      return handleBniEnquiry({ name: name.trim(), phone, email, invested, ready });
     }
 
     // Determine subject and title based on form type

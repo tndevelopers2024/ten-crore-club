@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import fs from "fs";
 import path from "path";
@@ -62,14 +62,15 @@ async function saveLeadToSheet(lead: Record<string, string>) {
 
 type BniEnquiry = Parameters<typeof bniEmailHtml>[0];
 
-// The lead counts as received once it is in the sheet or in Alex's inbox.
+// The Google Sheet is the record of every lead. Email is a notification sent after the response,
+// and the backup when the sheet can't be reached.
 async function handleBniEnquiry(enquiry: BniEnquiry) {
-  const [saved, emailed] = await Promise.all([
-    saveLeadToSheet({ ...enquiry, source: "BNI Expo" }),
-    emailBniEnquiry(enquiry),
-  ]);
-  if (saved || emailed) return NextResponse.json({ success: true });
-  return NextResponse.json({ error: "Email delivery is unavailable." }, { status: 503 });
+  if (await saveLeadToSheet({ ...enquiry, source: "BNI Expo" })) {
+    after(() => emailBniEnquiry(enquiry));
+    return NextResponse.json({ success: true });
+  }
+  if (await emailBniEnquiry(enquiry)) return NextResponse.json({ success: true });
+  return NextResponse.json({ error: "Lead could not be saved." }, { status: 503 });
 }
 
 // Each Hostinger mailbox has its own daily sending limit, so BNI leads fall back to contact@ when Alex's mailbox is blocked.
